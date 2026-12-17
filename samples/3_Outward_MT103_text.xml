@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SWIFT MT103 as original text in CDATA. -->
+<GenericMessage version="2.0" xmlns="urn:middleware:generic:message:v1">
+  <Header>
+    <MessageId>GM-20261217-000003</MessageId>
+    <CorrelationId>SYSA-PMT-900101</CorrelationId>
+    <CreationDateTime>2026-12-17T14:51:00+05:30</CreationDateTime>
+    <Direction>OUTWARD</Direction>
+    <FlowStage>TRANSFORMATION</FlowStage>
+    <InterfaceId>SYSA_TO_SWIFT_PAYMENT</InterfaceId>
+    <Country>IN</Country>
+    <BusinessDomain>PAYMENT</BusinessDomain>
+    <Source><SystemId>SYSA</SystemId></Source>
+    <Target><SystemId>SWIFT</SystemId><Channel>SWIFTNet</Channel><Address>BANKGB2LXXX</Address></Target>
+  </Header>
+  <Payload>
+    <Format>
+      <Family>SWIFT_MT</Family>
+      <MessageType>MT103</MessageType>
+      <Version>SRG2026</Version>
+      <MediaType>text/plain</MediaType>
+      <Charset>UTF-8</Charset>
+    </Format>
+    <Content checksum="a1b2c3..." checksumAlgo="SHA-256"><Text><![CDATA[{1:F01BANKINBBAXXX0000000000}{2:I103BANKGB2LXXXN}{3:{121:eb3c2d8a-1f6e-4c1a-9a1e-2f1d3c4b5a6d}}{4:
+:20:REF-0001
+:23B:CRED
+:32A:261218USD12000,00
+:50K:/001234567890
+ACME INDIA PVT LTD
+:59:/GB29NWBK60161331926819
+JANE SMITH
+:71A:SHA
+-}]]></Text></Content>
+  </Payload>
+</GenericMessage>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- JSON over HTTP: original JSON body in CDATA, HTTP headers in Transport. -->
+<GenericMessage version="2.0" xmlns="urn:middleware:generic:message:v1">
+  <Header>
+    <MessageId>GM-20261217-000004</MessageId>
+    <CorrelationId>API-IN-7781</CorrelationId>
+    <CreationDateTime>2026-12-17T14:52:00+05:30</CreationDateTime>
+    <Direction>INWARD</Direction>
+    <FlowStage>SOURCE_ADAPTER</FlowStage>
+    <InterfaceId>SYSC_TO_SYSB_PAYMENT</InterfaceId>
+    <Country>IN</Country>
+    <BusinessDomain>PAYMENT</BusinessDomain>
+    <Source><SystemId>SYSC</SystemId><Channel>HTTP</Channel><Address>https://sysc.example.com/api/v2/payments</Address></Source>
+    <Target><SystemId>SYSB</SystemId></Target>
+  </Header>
+  <Transport>
+    <Protocol>HTTPS</Protocol>
+    <Method>POST</Method>
+    <Uri>/api/v2/payments</Uri>
+    <Headers>
+      <Header name="Content-Type">application/json</Header>
+      <Header name="X-Request-Id">API-IN-7781</Header>
+    </Headers>
+  </Transport>
+  <Payload>
+    <Format>
+      <Family>JSON</Family>
+      <MessageType>PaymentAPI</MessageType>
+      <Version>v2</Version>
+      <SchemaRef>payment-api-v2.schema.json</SchemaRef>
+      <MediaType>application/json</MediaType>
+      <Charset>UTF-8</Charset>
+    </Format>
+    <Content checksum="9f2c1e..." checksumAlgo="SHA-256"><Text><![CDATA[{"messageId":"API-IN-7781","payments":[{"paymentId":"P-1001","amount":{"value":"1500.00","currency":"INR"},"creditor":{"name":"ANIL VERMA","vpa":"anil@upi"}}]}]]></Text></Content>
+  </Payload>
+</GenericMessage>

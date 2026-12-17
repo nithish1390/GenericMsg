@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- CSV bulk file over SFTP: original file in CDATA, file name in Transport. -->
+<GenericMessage version="2.0" xmlns="urn:middleware:generic:message:v1">
+  <Header>
+    <MessageId>GM-20261217-000005</MessageId>
+    <CorrelationId>SAL-DEC-2026</CorrelationId>
+    <CreationDateTime>2026-12-17T14:53:00+05:30</CreationDateTime>
+    <Direction>INWARD</Direction>
+    <FlowStage>SOURCE_ADAPTER</FlowStage>
+    <InterfaceId>SYSD_TO_SYSB_SALARY</InterfaceId>
+    <Country>IN</Country>
+    <BusinessDomain>PAYMENT</BusinessDomain>
+    <Source><SystemId>SYSD</SystemId><Channel>SFTP</Channel><Address>/inbound/salary/</Address></Source>
+    <Target><SystemId>SYSB</SystemId></Target>
+  </Header>
+  <Transport>
+    <Protocol>SFTP</Protocol>
+    <FileName>SAL_DEC_2026.csv</FileName>
+  </Transport>
+  <Payload>
+    <Format>
+      <Family>CSV</Family>
+      <MessageType>BulkCSV</MessageType>
+      <Version>v1</Version>
+      <MediaType>text/csv</MediaType>
+      <Charset>UTF-8</Charset>
+      <Delimiter>,</Delimiter>
+      <HasHeaderRow>true</HasHeaderRow>
+    </Format>
+    <Content checksum="c0ffee..." checksumAlgo="SHA-256"><Text><![CDATA[BatchRef,TxnRef,ValueDate,BeneName,BeneAccount,BeneIFSC,Amount,Currency
+SAL-DEC-2026,SAL-0001,2026-12-31,PRIYA NAIR,50100012345,HDFC0000123,85000.00,INR
+SAL-DEC-2026,SAL-0002,2026-12-31,ARJUN RAO,20009876543,UTIB0000456,92000.00,INR]]></Text></Content>
+  </Payload>
+</GenericMessage>

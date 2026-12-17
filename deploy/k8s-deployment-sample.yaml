@@ -1,0 +1,189 @@
+# Sample Kubernetes manifests - one pod type per component.
+# ALL mapping / transformation logic lives in ONE pod type: transformation-engine.
+# Adapters carry the raw payload inside GMS and do no mapping at all.
+#   sysa-adapter  -> GMS.SYSA.IN  -> transformation-engine -> GMS.SYSB.OUT -> sysb-adapter
+#   (read -> normalize -> canonical in memory -> rules -> render -> validate, all in-process)
+#   every pod     -> MW.AUDIT.EVENTS -> logging-service -> Elastic / DB
+# Copy the adapter block per end system. There is only one transformation deployment (scale with replicas).
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: middleware
+---
+# Routing table: picks inbound sheet, rules and outbound sheet. Onboarding = row here + mapping rows.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: routing-table
+  namespace: middleware
+data:
+  routing-table.csv: |
+    interface,country,srcMsgType,srcVersion,rules,tgtMsgType,tgtVersion,tgtQueue
+    SYSA_TO_SYSB_PAYMENT,IN,pain.001,06,payment-IN,pain.001,09,GMS.SYSB.OUT
+    SYSA_TO_SYSB_PAYMENT,IN,pain.001,09,payment-IN,pain.001,09,GMS.SYSB.OUT
+    SYSA_TO_SYSB_PAYMENT,*,pain.001,12,payment-default,pain.001,12,GMS.SYSB.OUT
+    SYSC_TO_SYSB_PAYMENT,IN,PaymentAPI,v2,payment-IN,pain.001,09,GMS.SYSB.OUT
+    SYSB_TO_SYSA_STATUS,*,pain.002,10,status-default,pain.002,10,GMS.SYSA.OUT
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sysa-adapter-config
+  namespace: middleware
+data:
+  SYSTEM_ID: "SYSA"
+  INWARD_SOURCE_QUEUE: "SYSA.PAYMENT.IN"        # end system side
+  INWARD_TARGET_QUEUE: "GMS.SYSA.IN"            # towards transformation
+  OUTWARD_SOURCE_QUEUE: "GMS.SYSA.OUT"
+  OUTWARD_TARGET_QUEUE: "SYSA.PAYMENT.OUT"
+  # no message-type / version knowledge here: adapter only does transport, crypto, GMS wrap
+  AUDIT_TOPIC: "MW.AUDIT.EVENTS"
+---
+# ================= ADAPTER (one per end system) =================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sysa-adapter
+  namespace: middleware
+  labels: { app: sysa-adapter, layer: adapter }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: sysa-adapter }
+  template:
+    metadata:
+      labels: { app: sysa-adapter, layer: adapter }
+    spec:
+      containers:
+        - name: sysa-adapter
+          image: registry.example.com/mw/sysa-adapter:1.4.0   # bundles common-lib (GMS, logging client)
+          ports:
+            - containerPort: 8080   # health / HTTP channel
+          envFrom:
+            - configMapRef: { name: sysa-adapter-config }
+            - secretRef:    { name: broker-credentials }
+          volumeMounts:
+            - name: sysa-keys          # signing / encryption keys only in this pod
+              mountPath: /opt/keys
+              readOnly: true
+          readinessProbe:
+            httpGet: { path: /health/ready, port: 8080 }
+          livenessProbe:
+            httpGet: { path: /health/live, port: 8080 }
+          resources:
+            requests: { cpu: "250m", memory: "512Mi" }
+            limits:   { cpu: "1",    memory: "1Gi" }
+      volumes:
+        - name: sysa-keys
+          secret: { secretName: sysa-signing-keys }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sysa-adapter
+  namespace: middleware
+spec:
+  selector: { app: sysa-adapter }
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+# ================= TRANSFORMATION ENGINE (single pod type: ALL mapping + transformation) =================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: transformation-engine
+  namespace: middleware
+  labels: { app: transformation-engine, layer: transformation }
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: transformation-engine }
+  template:
+    metadata:
+      labels: { app: transformation-engine, layer: transformation }
+    spec:
+      containers:
+        - name: transformation-engine
+          # engine + readers/writers (XML, JSON, CSV, MT) + mapping sheets + rules + target XSDs
+          # mapping bundle is versioned with the image: mapping change = new tag of this pod only
+          image: registry.example.com/mw/transformation-engine:3.0.0
+          ports:
+            - containerPort: 8080
+          env:
+            - { name: SOURCE_QUEUES, value: "GMS.SYSA.IN,GMS.SYSB.IN,GMS.SYSC.IN" }
+            - { name: ROUTING_TABLE, value: "/config/routing-table.csv" }
+            - { name: MAPPING_DIR,   value: "/opt/mappings" }       # mapping-sheet.csv, templates, rules
+            - { name: AUDIT_TOPIC,   value: "MW.AUDIT.EVENTS" }
+          envFrom:
+            - secretRef: { name: broker-credentials }
+          volumeMounts:
+            - name: routing
+              mountPath: /config
+          readinessProbe:
+            httpGet: { path: /health/ready, port: 8080 }
+          resources:
+            requests: { cpu: "500m", memory: "1Gi" }
+            limits:   { cpu: "2",    memory: "2Gi" }
+      volumes:
+        - name: routing
+          configMap: { name: routing-table }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: transformation-engine
+  namespace: middleware
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: transformation-engine }
+  minReplicas: 3
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+---
+# ================= COMMON: LOGGING / AUDIT =================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: logging-service
+  namespace: middleware
+  labels: { app: logging-service, layer: common }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: logging-service }
+  template:
+    metadata:
+      labels: { app: logging-service, layer: common }
+    spec:
+      containers:
+        - name: logging-service
+          image: registry.example.com/mw/logging-service:1.0.3
+          env:
+            - { name: AUDIT_TOPIC, value: "MW.AUDIT.EVENTS" }
+            - { name: MASK_SENSITIVE_PROPERTIES, value: "true" }
+          envFrom:
+            - secretRef: { name: audit-store-credentials }   # Elastic / DB
+          resources:
+            requests: { cpu: "250m", memory: "512Mi" }
+---
+# Only adapters may reach external systems; transformation and logging stay internal.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: transformation-no-external
+  namespace: middleware
+spec:
+  podSelector:
+    matchLabels: { layer: transformation }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: messaging }   # broker namespace
+    - ports:
+        - { protocol: UDP, port: 53 }

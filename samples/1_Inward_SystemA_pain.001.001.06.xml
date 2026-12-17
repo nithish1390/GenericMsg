@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Step 1: sysa-adapter -> GMS.SYSA.IN. Original pain.001.001.06 kept as-is. No mapping in adapter. -->
+<GenericMessage version="2.0" xmlns="urn:middleware:generic:message:v1">
+  <Header>
+    <MessageId>GM-20261217-000001</MessageId>
+    <CorrelationId>SYSA-PMT-900100</CorrelationId>
+    <CreationDateTime>2026-12-17T14:50:00+05:30</CreationDateTime>
+    <Direction>INWARD</Direction>
+    <FlowStage>SOURCE_ADAPTER</FlowStage>
+    <InterfaceId>SYSA_TO_SYSB_PAYMENT</InterfaceId>
+    <Country>IN</Country>
+    <BusinessDomain>PAYMENT</BusinessDomain>
+    <Source><SystemId>SYSA</SystemId><Channel>MQ</Channel><Address>SYSA.PAYMENT.IN</Address></Source>
+    <Target><SystemId>SYSB</SystemId></Target>
+  </Header>
+  <Payload>
+    <Format>
+      <Family>ISO20022</Family>
+      <MessageType>pain.001.001.06</MessageType>
+      <Version>06</Version>
+      <SchemaRef>pain.001.001.06.xsd</SchemaRef>
+      <MediaType>application/xml</MediaType>
+      <Charset>UTF-8</Charset>
+    </Format>
+    <Content checksum="5d41402a..." checksumAlgo="SHA-256">
+      <Xml>
+        <Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.06">
+          <CstmrCdtTrfInitn>
+            <GrpHdr>
+              <MsgId>MSG-IN-0001</MsgId>
+              <CreDtTm>2026-12-14T22:28:00</CreDtTm>
+              <NbOfTxs>1</NbOfTxs>
+              <CtrlSum>250000.00</CtrlSum>
+              <InitgPty><Nm>ACME INDIA PVT LTD</Nm></InitgPty>
+            </GrpHdr>
+            <PmtInf>
+              <PmtInfId>PMTINF-0001</PmtInfId>
+              <PmtMtd>TRF</PmtMtd>
+              <PmtTpInf><LclInstrm><Prtry>NEFT</Prtry></LclInstrm></PmtTpInf>
+              <ReqdExctnDt>2026-12-15</ReqdExctnDt>
+              <Dbtr>
+                <Nm>ACME INDIA PVT LTD</Nm>
+                <PstlAdr><TwnNm>MUMBAI</TwnNm><Ctry>IN</Ctry></PstlAdr>
+                <Id><OrgId><Othr><Id>AAACS1234K</Id><SchmeNm><Prtry>PAN</Prtry></SchmeNm></Othr></OrgId></Id>
+              </Dbtr>
+              <DbtrAcct><Id><Othr><Id>001234567890</Id></Othr></Id><Ccy>INR</Ccy></DbtrAcct>
+              <DbtrAgt><FinInstnId><ClrSysMmbId><ClrSysId><Cd>INFSC</Cd></ClrSysId><MmbId>HDFC0000001</MmbId></ClrSysMmbId></FinInstnId></DbtrAgt>
+              <ChrgBr>SLEV</ChrgBr>
+              <CdtTrfTxInf>
+                <PmtId><InstrId>INSTR-0001</InstrId><EndToEndId>E2E-IN-0001</EndToEndId></PmtId>
+                <Amt><InstdAmt Ccy="INR">250000.00</InstdAmt></Amt>
+                <CdtrAgt><FinInstnId><ClrSysMmbId><ClrSysId><Cd>INFSC</Cd></ClrSysId><MmbId>ICIC0000002</MmbId></ClrSysMmbId></FinInstnId></CdtrAgt>
+                <Cdtr><Nm>SUPPLIER LTD</Nm><PstlAdr><Ctry>IN</Ctry></PstlAdr></Cdtr>
+                <CdtrAcct><Id><Othr><Id>998877665544</Id></Othr></Id></CdtrAcct>
+                <Purp><Cd>SUPP</Cd></Purp>
+                <RmtInf><Ustrd>INV-2026-118</Ustrd></RmtInf>
+              </CdtTrfTxInf>
+            </PmtInf>
+          </CstmrCdtTrfInitn>
+        </Document>
+      </Xml>
+    </Content>
+  </Payload>
+  <Security>
+    <Encrypted>false</Encrypted>
+    <Signed>true</Signed>
+    <SignatureAlgo>RSA-SHA256</SignatureAlgo>
+    <SignatureStatus>VERIFIED</SignatureStatus>
+  </Security>
+  <Properties>
+    <Property name="DebtorAccount">001234567890</Property>
+    <Property name="TotalAmount" type="DECIMAL">250000.00</Property>
+    <Property name="Currency">INR</Property>
+    <Property name="MQ.ReplyToQueue" scope="TRANSPORT">SYSA.PAYMENT.ACK</Property>
+  </Properties>
+  <Status><Code>RECEIVED</Code></Status>
+  <Audit>
+    <Step seq="1" component="sysa-adapter" action="RECEIVE"          timestamp="2026-12-17T14:50:00+05:30"/>
+    <Step seq="2" component="sysa-adapter" action="VERIFY_SIGNATURE" timestamp="2026-12-17T14:50:01+05:30"/>
+    <Step seq="3" component="sysa-adapter" action="WRAP_GMS"         timestamp="2026-12-17T14:50:01+05:30"/>
+  </Audit>
+</GenericMessage>

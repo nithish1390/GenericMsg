@@ -1,0 +1,340 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Generic Message Structure (GMS) v2.0
+  Canonical envelope used between the System adapters and the Transformation flow.
+  System A adapter  ->  GenericMessage  ->  Transformation  ->  GenericMessage  ->  System B adapter
+
+  The payload ALWAYS carries the original message as-is (no canonical on the wire).
+  Inward GMS  = original source message; Outward GMS = original target message produced by transformation.
+  Payload can hold:
+    - XML formats (ISO 20022 pain / pacs / camt, proprietary XML)  -> Content/Xml   (embedded as-is)
+    - Text formats (SWIFT MT, CSV, JSON, fixed-length, free text)   -> Content/Text  (CDATA)
+    - Binary / encrypted / compressed data                           -> Content/Binary (Base64)
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="urn:middleware:generic:message:v1"
+           targetNamespace="urn:middleware:generic:message:v1"
+           elementFormDefault="qualified">
+
+  <xs:element name="GenericMessage">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="Header"      type="HeaderType"/>
+        <xs:element name="Transport"   type="TransportType"   minOccurs="0"/>
+        <xs:element name="Payload"     type="PayloadType"/>
+        <xs:element name="Processing"  type="ProcessingType"  minOccurs="0"/>
+        <xs:element name="Security"    type="SecurityType"    minOccurs="0"/>
+        <xs:element name="Properties"  type="PropertiesType"  minOccurs="0"/>
+        <xs:element name="Attachments" type="AttachmentsType" minOccurs="0"/>
+        <xs:element name="Status"      type="StatusType"      minOccurs="0"/>
+        <xs:element name="Audit"       type="AuditType"       minOccurs="0"/>
+      </xs:sequence>
+      <xs:attribute name="version" type="xs:string" use="required" fixed="2.0"/>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- ================= HEADER ================= -->
+  <xs:complexType name="HeaderType">
+    <xs:sequence>
+      <xs:element name="MessageId"        type="xs:string"/>
+      <xs:element name="CorrelationId"    type="xs:string" minOccurs="0"/>
+      <xs:element name="ParentMessageId"  type="xs:string" minOccurs="0"/>
+      <xs:element name="BusinessRef"      type="xs:string" minOccurs="0"/>
+      <xs:element name="CreationDateTime" type="xs:dateTime"/>
+      <xs:element name="Direction"        type="DirectionType"/>
+      <xs:element name="FlowStage"        type="FlowStageType"/>
+      <xs:element name="InterfaceId"      type="xs:string"/>
+      <xs:element name="Country"          type="CountryCodeType" minOccurs="0"/>
+      <xs:element name="BusinessDomain"   type="xs:string" minOccurs="0"/> <!-- PAYMENT, STATEMENT, STATUS ... -->
+      <xs:element name="Source"           type="EndpointType"/>
+      <xs:element name="Target"           type="EndpointType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="Priority"         type="PriorityType" minOccurs="0"/>
+      <xs:element name="Environment"      type="xs:string"    minOccurs="0"/>
+      <xs:element name="RetryCount"       type="xs:nonNegativeInteger" minOccurs="0"/>
+      <xs:element name="ExpiryDateTime"   type="xs:dateTime"  minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:simpleType name="CountryCodeType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[A-Z]{2}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="DirectionType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="INWARD"/>
+      <xs:enumeration value="OUTWARD"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="FlowStageType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="SOURCE_ADAPTER"/>
+      <xs:enumeration value="TRANSFORMATION"/>
+      <xs:enumeration value="TARGET_ADAPTER"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="PriorityType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="LOW"/>
+      <xs:enumeration value="NORMAL"/>
+      <xs:enumeration value="HIGH"/>
+      <xs:enumeration value="URGENT"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="EndpointType">
+    <xs:sequence>
+      <xs:element name="SystemId"   type="xs:string"/>
+      <xs:element name="SystemName" type="xs:string" minOccurs="0"/>
+      <xs:element name="Channel"    type="xs:string" minOccurs="0"/> <!-- MQ, HTTP, SFTP, KAFKA, SWIFTNet, FILE -->
+      <xs:element name="Address"    type="xs:string" minOccurs="0"/> <!-- queue / URL / path / BIC -->
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ================= TRANSPORT (HTTP / MQ / file metadata) ================= -->
+  <xs:complexType name="TransportType">
+    <xs:sequence>
+      <xs:element name="Protocol"   type="xs:string"/>
+      <xs:element name="Method"     type="xs:string" minOccurs="0"/>
+      <xs:element name="Uri"        type="xs:string" minOccurs="0"/>
+      <xs:element name="StatusCode" type="xs:int"    minOccurs="0"/>
+      <xs:element name="FileName"   type="xs:string" minOccurs="0"/>
+      <xs:element name="Headers"    minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="Header" type="NameValueType" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ================= PAYLOAD ================= -->
+  <xs:complexType name="PayloadType">
+    <xs:sequence>
+      <xs:element name="Format"  type="FormatType"/>
+      <xs:element name="Content" type="ContentType"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="FormatType">
+    <xs:sequence>
+      <xs:element name="Family"      type="FormatFamilyType"/>
+      <xs:element name="MessageType" type="xs:string"/>                 <!-- pain.001.001.09, MT103, CSV ... -->
+      <xs:element name="Version"     type="xs:string" minOccurs="0"/>
+      <xs:element name="Variant"     type="xs:string" minOccurs="0"/>   <!-- CBPR+, SEPA, proprietary flavour -->
+      <xs:element name="SchemaRef"   type="xs:string" minOccurs="0"/>   <!-- XSD / JSON-schema / layout id -->
+      <xs:element name="MediaType"   type="xs:string"/>                 <!-- application/xml, text/plain ... -->
+      <xs:element name="Charset"     type="xs:string" minOccurs="0"/>
+      <xs:element name="Delimiter"   type="xs:string" minOccurs="0"/>   <!-- CSV -->
+      <xs:element name="HasHeaderRow" type="xs:boolean" minOccurs="0"/> <!-- CSV -->
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:simpleType name="FormatFamilyType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="ISO20022"/>
+      <xs:enumeration value="SWIFT_MT"/>
+      <xs:enumeration value="XML"/>
+      <xs:enumeration value="JSON"/>
+      <xs:enumeration value="CSV"/>
+      <xs:enumeration value="FIXED_LENGTH"/>
+      <xs:enumeration value="FREE_TEXT"/>
+      <xs:enumeration value="PROPRIETARY"/>
+      <xs:enumeration value="BINARY"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="ContentType">
+    <xs:choice>
+      <!-- Well-formed XML embedded natively (keeps its own namespace) -->
+      <xs:element name="Xml">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:any namespace="##any" processContents="lax"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <!-- Any text format: MT, CSV, JSON, free text (use CDATA) -->
+      <xs:element name="Text" type="xs:string"/>
+      <!-- Encrypted / compressed / binary payloads -->
+      <xs:element name="Binary">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:base64Binary">
+              <xs:attribute name="compression" type="xs:string" default="NONE"/>
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+      <!-- Large payload kept outside the message (claim check) -->
+      <xs:element name="Reference">
+        <xs:complexType>
+          <xs:attribute name="location" type="xs:string" use="required"/>
+          <xs:attribute name="size"     type="xs:long"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:choice>
+    <xs:attribute name="checksum"     type="xs:string"/>
+    <xs:attribute name="checksumAlgo" type="xs:string"/>
+  </xs:complexType>
+
+  <!-- ================= PROCESSING (filled by transformation-engine) ================= -->
+  <xs:complexType name="ProcessingType">
+    <xs:sequence>
+      <xs:element name="RouteId"        type="xs:string"/>                  <!-- row id in routing table -->
+      <xs:element name="SourceFormat"   type="FormatRefType"/>
+      <xs:element name="TargetFormat"   type="FormatRefType" minOccurs="0"/>
+      <xs:element name="RuleSet"        type="xs:string" minOccurs="0"/>    <!-- payment-IN / payment-default -->
+      <xs:element name="MappingVersion" type="xs:string" minOccurs="0"/>    <!-- engine image / mapping bundle -->
+      <xs:element name="TargetQueue"    type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="FormatRefType">
+    <xs:attribute name="family"      type="FormatFamilyType" use="required"/>
+    <xs:attribute name="messageType" type="xs:string" use="required"/>
+    <xs:attribute name="version"     type="xs:string"/>
+  </xs:complexType>
+
+  <!-- ================= SECURITY ================= -->
+  <xs:complexType name="SecurityType">
+    <xs:sequence>
+      <xs:element name="Encrypted"       type="xs:boolean"/>
+      <xs:element name="EncryptionAlgo"  type="xs:string" minOccurs="0"/>
+      <xs:element name="KeyAlias"        type="xs:string" minOccurs="0"/>
+      <xs:element name="Signed"          type="xs:boolean"/>
+      <xs:element name="SignatureAlgo"   type="xs:string" minOccurs="0"/>
+      <xs:element name="SignatureStatus" type="SignatureStatusType" minOccurs="0"/>
+      <xs:element name="CertificateRef"  type="xs:string" minOccurs="0"/>
+      <xs:element name="SchemaValidated" type="xs:boolean" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:simpleType name="SignatureStatusType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="NOT_APPLICABLE"/>
+      <xs:enumeration value="VERIFIED"/>
+      <xs:enumeration value="FAILED"/>
+      <xs:enumeration value="TO_BE_SIGNED"/>
+      <xs:enumeration value="SIGNED"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- ================= DYNAMIC PROPERTIES ================= -->
+  <xs:complexType name="PropertiesType">
+    <xs:sequence>
+      <xs:element name="Property" type="PropertyType" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="PropertyType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="name"      type="xs:string" use="required"/>
+        <xs:attribute name="type"      type="PropertyDataType" default="STRING"/>
+        <xs:attribute name="scope"     type="PropertyScopeType" default="FLOW"/>
+        <xs:attribute name="sensitive" type="xs:boolean" default="false"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:simpleType name="PropertyDataType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="STRING"/>
+      <xs:enumeration value="INTEGER"/>
+      <xs:enumeration value="DECIMAL"/>
+      <xs:enumeration value="BOOLEAN"/>
+      <xs:enumeration value="DATE"/>
+      <xs:enumeration value="DATETIME"/>
+      <xs:enumeration value="JSON"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="PropertyScopeType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="FLOW"/>      <!-- travels end to end -->
+      <xs:enumeration value="STAGE"/>     <!-- only for the current adapter -->
+      <xs:enumeration value="TRANSPORT"/> <!-- to be set on outgoing transport -->
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="NameValueType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="name" type="xs:string" use="required"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <!-- ================= ATTACHMENTS ================= -->
+  <xs:complexType name="AttachmentsType">
+    <xs:sequence>
+      <xs:element name="Attachment" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="FileName"  type="xs:string"/>
+            <xs:element name="MediaType" type="xs:string"/>
+            <xs:element name="Content"   type="ContentType"/>
+          </xs:sequence>
+          <xs:attribute name="id" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ================= STATUS / ERRORS ================= -->
+  <xs:complexType name="StatusType">
+    <xs:sequence>
+      <xs:element name="Code" type="StatusCodeType"/>
+      <xs:element name="Errors" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="Error" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:sequence>
+                  <xs:element name="Code"        type="xs:string"/>
+                  <xs:element name="Description" type="xs:string"/>
+                  <xs:element name="Stage"       type="FlowStageType" minOccurs="0"/>
+                  <xs:element name="Path"        type="xs:string"  minOccurs="0"/>
+                  <xs:element name="Retryable"   type="xs:boolean" minOccurs="0"/>
+                </xs:sequence>
+                <xs:attribute name="severity" type="xs:string" default="ERROR"/>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:simpleType name="StatusCodeType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="RECEIVED"/>
+      <xs:enumeration value="TRANSFORMED"/>
+      <xs:enumeration value="DELIVERED"/>
+      <xs:enumeration value="REJECTED"/>
+      <xs:enumeration value="FAILED"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- ================= AUDIT TRAIL ================= -->
+  <xs:complexType name="AuditType">
+    <xs:sequence>
+      <xs:element name="Step" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="seq"       type="xs:int"      use="required"/>
+          <xs:attribute name="component" type="xs:string"   use="required"/>
+          <xs:attribute name="action"    type="xs:string"   use="required"/>
+          <xs:attribute name="timestamp" type="xs:dateTime" use="required"/>
+          <xs:attribute name="formatIn"  type="xs:string"/>
+          <xs:attribute name="formatOut" type="xs:string"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+</xs:schema>

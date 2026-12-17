@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Step 2: transformation-engine -> GMS.SYSB.OUT. Payload = original TARGET message (pain.001.001.09). Processing records the route used. -->
+<GenericMessage version="2.0" xmlns="urn:middleware:generic:message:v1">
+  <Header>
+    <MessageId>GM-20261217-000002</MessageId>
+    <CorrelationId>SYSA-PMT-900100</CorrelationId>
+    <ParentMessageId>GM-20261217-000001</ParentMessageId>
+    <CreationDateTime>2026-12-17T14:50:02+05:30</CreationDateTime>
+    <Direction>OUTWARD</Direction>
+    <FlowStage>TRANSFORMATION</FlowStage>
+    <InterfaceId>SYSA_TO_SYSB_PAYMENT</InterfaceId>
+    <Country>IN</Country>
+    <BusinessDomain>PAYMENT</BusinessDomain>
+    <Source><SystemId>SYSA</SystemId></Source>
+    <Target><SystemId>SYSB</SystemId><Channel>MQ</Channel><Address>SYSB.PAYMENT.IN</Address></Target>
+  </Header>
+  <Payload>
+    <Format>
+      <Family>ISO20022</Family>
+      <MessageType>pain.001.001.09</MessageType>
+      <Version>09</Version>
+      <SchemaRef>pain.001.001.09.xsd</SchemaRef>
+      <MediaType>application/xml</MediaType>
+      <Charset>UTF-8</Charset>
+    </Format>
+    <Content checksum="7c211433..." checksumAlgo="SHA-256">
+      <Xml>
+        <Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.09">
+          <CstmrCdtTrfInitn>
+            <GrpHdr><MsgId>MSG-IN-0001</MsgId><CreDtTm>2026-12-14T22:28:00</CreDtTm><NbOfTxs>1</NbOfTxs><CtrlSum>250000.00</CtrlSum><InitgPty><Nm>ACME INDIA PVT LTD</Nm></InitgPty></GrpHdr>
+            <PmtInf>
+              <PmtInfId>PMTINF-0001</PmtInfId><PmtMtd>TRF</PmtMtd>
+              <ReqdExctnDt><Dt>2026-12-15</Dt></ReqdExctnDt>
+              <!-- ... remaining pain.001.001.09 content produced by transformation-engine ... -->
+            </PmtInf>
+          </CstmrCdtTrfInitn>
+        </Document>
+      </Xml>
+    </Content>
+  </Payload>
+  <Processing>
+    <RouteId>SYSA_TO_SYSB_PAYMENT|IN|pain.001|06</RouteId>
+    <SourceFormat family="ISO20022" messageType="pain.001.001.06" version="06"/>
+    <TargetFormat family="ISO20022" messageType="pain.001.001.09" version="09"/>
+    <RuleSet>payment-IN</RuleSet>
+    <MappingVersion>transformation-engine:3.0.0</MappingVersion>
+    <TargetQueue>GMS.SYSB.OUT</TargetQueue>
+  </Processing>
+  <Security>
+    <Encrypted>false</Encrypted>
+    <Signed>true</Signed>
+    <SignatureAlgo>RSA-SHA256</SignatureAlgo>
+    <SignatureStatus>TO_BE_SIGNED</SignatureStatus>
+  </Security>
+  <Properties>
+    <Property name="DebtorAccount">001234567890</Property>
+    <Property name="TotalAmount" type="DECIMAL">250000.00</Property>
+    <Property name="Currency">INR</Property>
+    <Property name="MQ.ReplyToQueue" scope="TRANSPORT">SYSA.PAYMENT.ACK</Property>
+  </Properties>
+  <Status><Code>TRANSFORMED</Code></Status>
+</GenericMessage>
