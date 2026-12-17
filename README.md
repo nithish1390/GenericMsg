@@ -17,6 +17,9 @@ System A ⇄ sysa-adapter ⇄ GMS ⇄ transformation-engine ⇄ GMS ⇄ sysb-ada
 | `samples/` | Five GMS messages: pain.001.001.06 in, pain.001.001.09 out, MT103, JSON over HTTP, CSV over SFTP |
 | `deploy/k8s-deployment-sample.yaml` | Kubernetes sample: adapter, transformation-engine, logging-service pods, routing table |
 | `docs/Generic_Message_Architecture.pptx` | Five-point architecture deck |
+| [`docs/DESIGN.md`](docs/DESIGN.md) | Design notes: requirements, GMS evolution, version and country handling, transformation engine, project structure, deployment, change impact |
+
+For the full design and the reasons behind each decision, read [docs/DESIGN.md](docs/DESIGN.md).
 
 ## GMS structure
 
